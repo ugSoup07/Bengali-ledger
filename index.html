@@ -1,0 +1,75 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>চিংড়ি খাতা</title><link rel="manifest" href="manifest.json">
+<style>:root{color-scheme:light dark}body{font:19px system-ui,sans-serif;max-width:640px;margin:auto;padding:12px}
+input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0}button{cursor:pointer;border-radius:8px}
+.big{background:#0a7d4f;color:#fff;border:0;font-size:24px;padding:14px}table{width:100%;border-collapse:collapse;font-size:16px}td{border-bottom:1px solid #8886;padding:6px}td button{width:auto;margin:0;padding:2px 8px}</style></head><body>
+<h2>🦐 চিংড়ি খাতা</h2>
+<textarea id="said" rows="3" placeholder="বলুন: রহিম ফিড গ্রোয়ার পাঁচ বস্তা দর পনেরশো"></textarea>
+<button class="big" id="mic" hidden>🎤 বলুন</button><button id="read">লেখা থেকে ঘর ভরুন</button>
+<label>তারিখ<input id="date" type="date"></label>
+<label>চাষি<input id="farmer" list="names"></label><datalist id="names"></datalist>
+<label>ধরন<select id="type"><option>ফিড</option><option>ওষুধ</option></select></label>
+<label>জিনিস<input id="item"></label>
+<label>পরিমাণ<input id="qty" type="number" step="any" inputmode="decimal"></label>
+<label>একক<input id="unit" list="units"></label><datalist id="units"><option>বস্তা<option>কেজি<option>প্যাকেট<option>বোতল<option>লিটার<option>পিস</datalist>
+<label>দর (₹)<input id="rate" type="number" step="any" inputmode="decimal"></label>
+<h3 id="price"></h3><button class="big" id="save">✔ সেভ করুন</button>
+<h3>হিসাব</h3><select id="who"></select><h3 id="total"></h3><table id="list"></table>
+<button id="csv">Excel ফাইল (CSV)</button><button id="backup">ব্যাকআপ রাখুন</button><label>ব্যাকআপ ফেরত আনুন<input id="restore" type="file" accept=".json"></label>
+<script>
+const $=id=>document.getElementById(id),N=s=>s.normalize('NFC');
+let rows=[];try{rows=JSON.parse(localStorage.khata||'[]')}catch(e){}
+const W=N('শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় দশ এগারো বারো তেরো চোদ্দ পনেরো ষোলো সতেরো আঠারো উনিশ বিশ একুশ বাইশ তেইশ চব্বিশ পঁচিশ ছাব্বিশ সাতাশ আঠাশ উনত্রিশ ত্রিশ একত্রিশ বত্রিশ তেত্রিশ চৌত্রিশ পঁয়ত্রিশ ছত্রিশ সাঁইত্রিশ আটত্রিশ উনচল্লিশ চল্লিশ একচল্লিশ বিয়াল্লিশ তেতাল্লিশ চুয়াল্লিশ পঁয়তাল্লিশ ছেচল্লিশ সাতচল্লিশ আটচল্লিশ উনপঞ্চাশ পঞ্চাশ একান্ন বাহান্ন তিপ্পান্ন চুয়ান্ন পঞ্চান্ন ছাপ্পান্ন সাতান্ন আটান্ন উনষাট ষাট একষট্টি বাষট্টি তেষট্টি চৌষট্টি পঁয়ষট্টি ছেষট্টি সাতষট্টি আটষট্টি উনসত্তর সত্তর একাত্তর বাহাত্তর তিয়াত্তর চুয়াত্তর পঁচাত্তর ছিয়াত্তর সাতাত্তর আটাত্তর উনআশি আশি একাশি বিরাশি তিরাশি চুরাশি পঁচাশি ছিয়াশি সাতাশি আটাশি উননব্বই নব্বই একানব্বই বিরানব্বই তিরানব্বই চুরানব্বই পঁচানব্বই ছিয়ানব্বই সাতানব্বই আটানব্বই নিরানব্বই').split(' ');
+const A={[N('দু')]:2,[N('পনের')]:15,[N('পনর')]:15,[N('বারো')]:12,[N('কুড়ি')]:20,[N('তিরিশ')]:30,[N('দেড়')]:1.5,[N('আড়াই')]:2.5};
+const val=w=>{if(/^\d+(\.\d+)?$/.test(w))return +w;let i=W.indexOf(w);if(i<0)i=W.indexOf(w+'ো');return i>=0?i:A[w]};
+const MOD={[N('সাড়ে')]:.5,[N('সোয়া')]:.25,[N('পৌনে')]:-.25};
+const MULT={[N('শ')]:100,[N('শো')]:100,[N('শত')]:100,[N('হাজার')]:1000,[N('লাখ')]:100000};
+function tokens(text){ // returns words, with number phrases turned into numbers
+ const t=N(text).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/(\d),(?=\d)/g,'$1').replace(/[।,!?]/g,' ').split(/\s+/).filter(Boolean);
+ const out=[];let sum=0,cur=null,mod=0;
+ const flush=()=>{if(cur!==null||sum)out.push(sum+(cur||0));sum=0;cur=null;mod=0};
+ for(let w of t){
+  let m=w.match(/^(.+?)(শো|শ|শত)$/u),v=val(w);
+  if(v===undefined&&m&&val(m[1])!==undefined){cur=(val(m[1])+mod)*100;mod=0;continue}
+  if(w in MOD){flush();mod=MOD[w];continue}
+  if(w in MULT){const x=((cur??(1+mod))||1)*MULT[w];mod=0;if(MULT[w]>=1000){sum+=x;cur=null}else cur=x;continue}
+  if(v!==undefined){if(cur!==null&&cur>=100&&v<100)cur+=v;else{if(cur!==null)flush();cur=v+mod;mod=0}continue}
+  flush();out.push(w)}
+ flush();return out}
+function parse(){
+ const t=tokens($('said').value),kind=/^(ফিড|খাবার|খাদ্য|ওষুধ|ঔষধ|মেডিসিন)$/u,isRate=w=>[N('দর'),N('রেট'),N('দাম')].includes(w);
+ const k=t.findIndex(w=>typeof w=='string'&&kind.test(w)),r=t.findIndex(isRate);
+ if(k>=0){$('farmer').value=t.slice(0,k).join(' ');$('type').value=/^(ওষুধ|ঔষধ|মেডিসিন)$/u.test(t[k])?'ওষুধ':'ফিড'}
+ const body=t.slice(k+1,r<0?t.length:r),q=body.findLastIndex(w=>typeof w=='number');
+ $('item').value=body.slice(0,q<0?body.length:q).join(' ');
+ $('qty').value=q<0?'':body[q];$('unit').value=q<0?'':body[q+1]||'';
+ const rate=r<0?undefined:t.slice(r+1).find(w=>typeof w=='number');$('rate').value=rate??'';
+ price()}
+const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+const price=()=>$('price').textContent='মোট দাম: '+money((+$('qty').value)*(+$('rate').value));
+const store=()=>{try{localStorage.khata=JSON.stringify(rows)}catch(e){alert('সেভ হয়নি!')}render()};
+function render(){
+ const names=[...new Set(rows.map(x=>x.farmer))].sort(),sel=$('who').value;
+ $('names').replaceChildren(...names.map(n=>new Option(n)));
+ $('who').replaceChildren(new Option('সব চাষি',''),...names.map(n=>new Option(n,n)));$('who').value=names.includes(sel)?sel:'';
+ const show=rows.filter(x=>!$('who').value||x.farmer==$('who').value).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ $('total').textContent='সর্বমোট: '+money(show.reduce((s,x)=>s+x.qty*x.rate,0));
+ $('list').replaceChildren();let day='';
+ for(const x of show){
+  if(x.date!=day){day=x.date;const c=$('list').insertRow().insertCell();c.colSpan=3;const b=document.createElement('b');b.textContent=day+' — '+money(show.filter(y=>y.date==day).reduce((s,y)=>s+y.qty*y.rate,0));c.append(b)}
+  const tr=$('list').insertRow();tr.insertCell().textContent=`${x.farmer}: ${x.type} ${x.item}, ${x.qty} ${x.unit} × ${x.rate}`;tr.insertCell().textContent=money(x.qty*x.rate);
+  const d=document.createElement('button');d.textContent='✕';d.onclick=()=>{if(confirm('মুছে ফেলবেন?')){rows=rows.filter(y=>y.id!=x.id);store()}};tr.insertCell().append(d)}}
+const today=()=>new Date().toLocaleDateString('en-CA');
+$('date').value=today();$('read').onclick=parse;$('qty').oninput=$('rate').oninput=price;$('who').onchange=render;
+$('save').onclick=()=>{const f=$('farmer').value.trim(),q=+$('qty').value,r=+$('rate').value;
+ if(!f||!(q>0)||!(r>0))return alert('চাষি, পরিমাণ ও দর লিখুন');
+ rows.push({id:Date.now(),date:$('date').value||today(),farmer:f,type:$('type').value,item:$('item').value.trim(),qty:q,unit:$('unit').value.trim(),rate:r});
+ for(const i of ['said','farmer','item','qty','unit','rate'])$(i).value='';price();store()};
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
+$('csv').onclick=()=>download('khata.csv','\ufeff'+[['তারিখ','চাষি','ধরন','জিনিস','পরিমাণ','একক','দর','মোট'],...rows.map(x=>[x.date,x.farmer,x.type,x.item,x.qty,x.unit,x.rate,x.qty*x.rate])].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'));
+$('backup').onclick=()=>download('khata-backup-'+today()+'.json',JSON.stringify(rows));
+$('restore').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),have=new Set(rows.map(x=>x.id));rows.push(...d.filter(x=>!have.has(x.id)));store()}catch(_){alert('ফাইল ঠিক নেই')}};
+if(['localhost','127.0.0.1'].includes(location.hostname)){$('mic').hidden=false;$('mic').onclick=async()=>{$('mic').textContent='শুনছি… (৮ সেকেন্ড)';
+ try{$('said').value=await(await fetch('/listen')).text();parse()}catch(_){alert('desktop.py চালু নেই')}$('mic').textContent='🎤 বলুন'}}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+navigator.storage?.persist?.();price();render();
+</script></body></html>
